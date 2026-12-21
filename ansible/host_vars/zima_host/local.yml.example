@@ -29,3 +29,5 @@ host_ssh_key_file: "~/.ssh/id_ed25519"
 ansible_host: "{{ zima_ip }}"
 ansible_user: "{{ host_user }}"
 ansible_ssh_private_key_file: "{{ host_ssh_key_file }}"
+# sudo password from the vault (optional; without it run with -K):
+# ansible_become_password: "{{ vault_host_become_password }}"
