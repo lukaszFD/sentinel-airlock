@@ -6,7 +6,8 @@
 # VM ts — subnet router + exit node
 # ------------------------------------------------------------
 # NIC macvlan on the host's LAN interface: own LAN address (DHCP
-# reservation in the router, fixed MAC below), so routing without SNAT
+# reservation in the router for the fixed MAC below, or a static
+# address when ts_gateway is set in local.yml), so routing without SNAT
 # works. macvlan: host and ts cannot talk to each other (not needed).
 # Rebuilding is cheap: ts re-registers with a new auth key (04.1).
 resource "incus_instance" "ts" {
@@ -17,13 +18,15 @@ resource "incus_instance" "ts" {
   description = "Tailscale subnet router + exit node. Managed by OpenTofu + Ansible."
   running     = true
 
-  config = {
+  config = merge({
     "limits.cpu"           = tostring(local.ts.vm_cpus)
     "limits.memory"        = local.ts.vm_memory
     "boot.autostart"       = "true"
     "security.secureboot"  = tostring(local.ts.vm_secureboot)
     "cloud-init.user-data" = local.user_data.ts
-  }
+    }, local.network_config.ts == null ? {} : {
+    "cloud-init.network-config" = local.network_config.ts
+  })
 
   device {
     name = "root"

@@ -14,3 +14,8 @@ vault_tailscale_authkey: "tskey-auth-..."
 # Phase 2 (terraform/tailscale): OAuth client, scope policy_file only.
 vault_tailscale_oauth_client_id: ""
 vault_tailscale_oauth_client_secret: ""
+
+# --- Incus host ---
+# sudo password of host_user on the ZimaBoard (become). Referenced from
+# host_vars/zima_host/local.yml; leave empty to type it with -K instead.
+vault_host_become_password: ""

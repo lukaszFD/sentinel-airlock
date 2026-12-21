@@ -37,7 +37,7 @@
       --snat-subnet-routes=false
       --advertise-tags={{ tailscale_tags }}
       --accept-dns=false
-      --hostname={{ vm_name }}
+      --hostname={{ tailscale_hostname | default(vm_name) }}
 
   tasks:
     # ============================================================
@@ -115,7 +115,8 @@
         ts_prefs_ok: >-
           {{ ((ts_prefs_raw.stdout | from_json).AdvertiseRoutes | default([]) | sort) == ts_expected_routes
              and (ts_prefs_raw.stdout | from_json).NoSNAT | default(false)
-             and not ((ts_prefs_raw.stdout | from_json).CorpDNS | default(true)) }}
+             and not ((ts_prefs_raw.stdout | from_json).CorpDNS | default(true))
+             and (ts_prefs_raw.stdout | from_json).Hostname | default('') == tailscale_hostname | default(vm_name) }}
 
     # `tailscale set` cannot change tags: they come from the auth key /
     # first `tailscale up`. A mismatch is reported, not "fixed" in a loop.

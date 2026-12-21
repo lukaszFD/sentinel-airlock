@@ -80,7 +80,9 @@
         interface_out: "{{ lan_if }}"
         comment: "tailnet to rpi5 and exit node"
 
-    - name: "[02.2.3] MASQUERADE exit-node traffic (not rpi5)"
+    # Optional ts_nat_to_rpi5 (local.yml): NAT traffic to <rpi5-ip> too,
+    # for when replies from there cannot be routed back through ts.
+    - name: "[02.2.3] MASQUERADE exit-node traffic{{ '' if ts_nat_to_rpi5 | default(false) else ' (not rpi5)' }}"
       ansible.builtin.blockinfile:
         path: /etc/ufw/before.rules
         insertbefore: BOF
@@ -88,7 +90,7 @@
         block: |
           *nat
           :POSTROUTING ACCEPT [0:0]
-          -A POSTROUTING -s {{ tailnet_cgnat }} -o {{ lan_if }} ! -d {{ site_rpi5_ip }}/32 -j MASQUERADE
+          -A POSTROUTING -s {{ tailnet_cgnat }} -o {{ lan_if }}{{ '' if ts_nat_to_rpi5 | default(false) else ' ! -d ' ~ site_rpi5_ip ~ '/32' }} -j MASQUERADE
           COMMIT
       register: ts_nat
 
@@ -98,6 +100,15 @@
         policy: deny
         direction: incoming
 
-    - name: "[02.2.5] Reload UFW when the NAT rules changed"
+    # ufw does not flush the nat table: every reload appends the rule
+    # again. Drop all copies (old and new form) before reloading.
+    - name: "[02.2.5] Remove loaded copies of the NAT rule"
+      ansible.builtin.shell: |
+        for d in "" "! -d {{ site_rpi5_ip }}/32"; do
+          while iptables -t nat -D POSTROUTING -s {{ tailnet_cgnat }} -o {{ lan_if }} $d -j MASQUERADE 2>/dev/null; do :; done
+        done
+      when: ts_nat is changed
+
+    - name: "[02.2.6] Reload UFW when the NAT rules changed"
       ansible.builtin.command: ufw reload
       when: ts_nat is changed

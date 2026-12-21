@@ -8,6 +8,16 @@
 # Fixed MAC: the reservation survives a rebuild of the VM.
 ts_hwaddr: "10:66:6a:00:00:01"
 ts_ip: 192.0.2.31
+# Optional: static address instead of the DHCP reservation
+# (cloud-init network-config). Leave ts_gateway out to use DHCP.
+# ts_prefix: 24
+# ts_gateway: 192.0.2.1
+# ts_dns: [192.0.2.1]
+
+# Optional: machine name in the tailnet (default: vm_name).
+# tailscale_hostname: edge-gateway
+# Optional: NAT traffic to <rpi5-ip> as well (default: false).
+# ts_nat_to_rpi5: false
 
 vm_user: tsadmin
 vm_ssh_key_file: "~/.ssh/id_ed25519"     # .pub goes to cloud-init

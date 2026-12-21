@@ -67,13 +67,16 @@
               and ts.config['limits.memory'] | default('') == hostvars['ts_vm'].vm_memory
               and ts.config['boot.autostart'] | default('') == 'true',
             'H3 UFW active, deny incoming':
-              t_ufw.stdout is search('Status: active') and t_ufw.stdout is search('deny \\(incoming\\)'),
+              t_ufw.stdout is search('Status: active') and t_ufw.stdout is search('deny \(incoming\)'),
           } }}
 
 - name: Test — ts
   hosts: ts_vm
   become: true
   gather_facts: false
+  # An unreachable ts (e.g. before the first build) must not end the run:
+  # its checks report FAIL in the result play instead.
+  ignore_unreachable: true
   tasks:
     - name: Tailscale status
       ansible.builtin.command: tailscale status --json
@@ -94,7 +97,7 @@
 
     - name: Evaluate
       vars:
-        st: "{{ (t_ts.stdout | from_json) if t_ts.rc == 0 else {} }}"
+        st: "{{ (t_ts.stdout | from_json) if t_ts.rc | default(1) == 0 else {} }}"
         primary: "{{ st.Self.PrimaryRoutes | default([]) }}"
       ansible.builtin.set_fact:
         t_ts_results: >-
@@ -105,7 +108,8 @@
               and (site_rpi5_ip ~ '/32') in primary
               and st.Self.ExitNodeOption | default(false),
             'T2 ' ~ site_rpi5_ip ~ ':53 answers from ts, ip_forward=1':
-              t_dig.rc == 0 and t_dig.stdout | trim | length > 0 and t_fwd.stdout | trim == '1',
+              t_dig.rc | default(1) == 0 and t_dig.stdout | default('') | trim | length > 0
+              and t_fwd.stdout | default('') | trim == '1',
           } }}
 
 # ------------------------------------------------------------
