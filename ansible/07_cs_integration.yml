@@ -18,6 +18,9 @@
 
   vars:
     ts_ip: "{{ hostvars['ts_vm'].ts_ip }}"
+    # Policy rule ahead of other routing tables on the host: replies from
+    # <rpi5-ip> to the tailnet use the main table, i.e. the route via ts.
+    return_rule_priority: 5200
 
   tasks:
     - name: "[07.1.1] Return route unit"
@@ -34,7 +37,10 @@
           Type=oneshot
           RemainAfterExit=yes
           ExecStart=/usr/sbin/ip route replace {{ tailnet_cgnat }} via {{ ts_ip }}
-          ExecStop=/usr/sbin/ip route del {{ tailnet_cgnat }} via {{ ts_ip }}
+          ExecStart=-/usr/sbin/ip rule del from {{ site_rpi5_ip }} to {{ tailnet_cgnat }} priority {{ return_rule_priority }}
+          ExecStart=/usr/sbin/ip rule add from {{ site_rpi5_ip }} to {{ tailnet_cgnat }} lookup main priority {{ return_rule_priority }}
+          ExecStop=-/usr/sbin/ip rule del from {{ site_rpi5_ip }} to {{ tailnet_cgnat }} priority {{ return_rule_priority }}
+          ExecStop=-/usr/sbin/ip route del {{ tailnet_cgnat }} via {{ ts_ip }}
 
           [Install]
           WantedBy=multi-user.target
