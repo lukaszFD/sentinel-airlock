@@ -74,7 +74,7 @@ flowchart LR
 | Network | NIC `macvlan` on the host's LAN interface, fixed MAC; `<ts-ip>` by DHCP reservation in the TP-Link |
 | Tailscale | Pinned package (held in dpkg); `--advertise-routes=<rpi5-ip>/32 --advertise-exit-node --snat-subnet-routes=false --advertise-tags=tag:edge --accept-dns=false`; auth key from ansible-vault, used once |
 | Routing | `ip_forward`, IPv6 forwarding; UFW route rule `tailscale0` → LAN |
-| Exit node NAT | `MASQUERADE` for `100.64.0.0/10` out of the LAN NIC, **except** `<rpi5-ip>/32` |
+| Exit node NAT | `MASQUERADE` for `100.64.0.0/10` out of the LAN NIC, **except** `<rpi5-ip>/32` (optional `ts_nat_to_rpi5` in `local.yml` NATs that too) |
 | Firewall | SSH from the control machines; 41641/udp for direct WireGuard paths |
 | On boot | yes |
 
