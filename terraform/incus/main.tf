@@ -52,6 +52,23 @@ locals {
       }]
     }),
   ]) }
+
+  # Optional static address (ts_gateway set in local.yml): the VM sets
+  # ts_ip itself instead of relying on a DHCP reservation in the router.
+  network_config = { for k, vm in { ts = local.ts } : k => (
+    try(vm.ts_gateway, "") == "" ? null : yamlencode({
+      version = 2
+      ethernets = {
+        lan = {
+          match       = { macaddress = vm.ts_hwaddr }
+          dhcp4       = false
+          addresses   = ["${vm.ts_ip}/${try(vm.ts_prefix, 24)}"]
+          routes      = [{ to = "default", via = vm.ts_gateway }]
+          nameservers = { addresses = try(vm.ts_dns, [vm.ts_gateway]) }
+        }
+      }
+    })
+  ) }
 }
 
 provider "incus" {
