@@ -72,6 +72,7 @@
           - qemu-system-x86
           - ovmf
           - btrfs-progs
+          - genisoimage            # mkisofs: Incus builds the cloud-init ISO for VMs
           - ufw
           - unattended-upgrades
           - python3-yaml
