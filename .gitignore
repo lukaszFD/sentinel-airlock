@@ -1,0 +1,30 @@
+# Secrets — never commit
+ansible/.vault_pass
+ansible/group_vars/all/vault.yml
+ansible/host_vars/*/vault.yml
+cs_pull
+cs_pull.pub
+
+# Site settings (addresses, users, keys, interfaces) — templates: *.example
+ansible/host_vars/*/local.yml
+
+# OpenTofu state (local, not committed)
+terraform/*/.terraform/
+terraform/*/*.tfstate
+terraform/*/*.tfstate.*
+terraform/*/crash.log
+
+__pycache__/
+*.pyc
+*.retry
+.DS_Store
+
+# IDE (only .idea/.gitignore is tracked)
+.idea/*
+!.idea/.gitignore
+
+# MkDocs build output
+site/
+
+# Local notes (security, next steps) — never commit
+.tmp/

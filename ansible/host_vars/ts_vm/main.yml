@@ -1,0 +1,19 @@
+---
+# ============================================================
+# Sentinel Airlock — host vars: ts_vm (Tailscale gateway)
+# ============================================================
+# Committed: sizing and pinned Tailscale version. Site values:
+# local.yml (gitignored). OpenTofu reads both.
+# ============================================================
+
+# --- VM (OpenTofu) ----------------------------------------------------
+vm_name: ts
+vm_cpus: 2                  # WireGuard crypto for the exit node is CPU-bound
+vm_memory: 1GiB
+vm_disk_size: 8GiB
+vm_secureboot: true
+
+# --- Tailscale --------------------------------------------------------
+# Pinned package from pkgs.tailscale.com/stable (checked 2026-12-19).
+tailscale_version: "1.106.6"
+tailscale_tags: "tag:edge"

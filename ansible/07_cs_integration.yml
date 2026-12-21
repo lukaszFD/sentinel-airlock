@@ -1,0 +1,48 @@
+---
+# ============================================================
+# Sentinel Airlock — Playbook 07 — Cyber Sentinel side
+# ============================================================
+# Purpose:    Runs on [cs_targets] (rpi5), NOT imported by 00_main.yml.
+#             The owner runs it (production SSH uses a YubiKey).
+#             Return route {{ tailnet_cgnat }} via <ts-ip> (persistent
+#             systemd unit): ts forwards to rpi5 without SNAT, so
+#             Pi-hole and Cyber Sentinel see the real 100.x client, and
+#             their replies must go back through ts.
+#
+# Usage:      ansible-playbook 07_cs_integration.yml
+# ============================================================
+
+- name: 07 - Cyber Sentinel integration
+  hosts: cs_targets
+  become: yes
+
+  vars:
+    ts_ip: "{{ hostvars['ts_vm'].ts_ip }}"
+
+  tasks:
+    - name: "[07.1.1] Return route unit"
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/airlock-tailnet-route.service
+        mode: '0644'
+        content: |
+          [Unit]
+          Description=Sentinel Airlock: route {{ tailnet_cgnat }} via ts ({{ ts_ip }})
+          After=network-online.target
+          Wants=network-online.target
+
+          [Service]
+          Type=oneshot
+          RemainAfterExit=yes
+          ExecStart=/usr/sbin/ip route replace {{ tailnet_cgnat }} via {{ ts_ip }}
+          ExecStop=/usr/sbin/ip route del {{ tailnet_cgnat }} via {{ ts_ip }}
+
+          [Install]
+          WantedBy=multi-user.target
+      register: route_unit
+
+    - name: "[07.1.2] Return route active"
+      ansible.builtin.systemd_service:
+        name: airlock-tailnet-route.service
+        enabled: yes
+        state: "{{ 'restarted' if route_unit is changed else 'started' }}"
+        daemon_reload: "{{ route_unit is changed }}"

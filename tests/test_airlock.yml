@@ -1,0 +1,155 @@
+---
+# ============================================================
+# Sentinel Airlock — acceptance test
+# ============================================================
+# Run from ansible/:  ansible-playbook ../tests/test_airlock.yml
+# Every check prints PASS/FAIL; the last play fails if any failed.
+# Read-only. Opt-in: -e with_cs=true  T3 on rpi5 (production, YubiKey)
+#
+#   H1  Incus up, pool is btrfs, API listens only on <zima-ip>:8443
+#   H2  ts running; CPU/RAM as in host_vars; autostart
+#   H3  host UFW active, default deny incoming
+#   T1  tailscale: running, online, subnet route + exit node approved
+#   T2  from ts: <rpi5-ip>:53 answers; ip_forward on
+#   T3  rpi5 has the return route via <ts-ip>                 (with_cs)
+# ============================================================
+
+- name: Test — Incus host
+  hosts: zima_host
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Incus pool
+      ansible.builtin.command: "incus storage show {{ incus_pool_name }}"
+      register: t_pool
+      changed_when: false
+      failed_when: false
+
+    - name: Incus API address
+      ansible.builtin.command: incus config get core.https_address
+      register: t_api
+      changed_when: false
+      failed_when: false
+
+    - name: Listeners on the API port
+      ansible.builtin.shell: "ss -Hltn 'sport = :{{ incus_api_port }}' | awk '{print $4}'"
+      register: t_listen
+      changed_when: false
+
+    - name: Instances
+      ansible.builtin.command: "incus query '/1.0/instances?project={{ incus_project }}&recursion=1'"
+      register: t_inst
+      changed_when: false
+      failed_when: false
+
+    - name: UFW status
+      ansible.builtin.command: ufw status verbose
+      register: t_ufw
+      changed_when: false
+      failed_when: false
+
+    - name: Evaluate
+      vars:
+        inst: "{{ (t_inst.stdout | from_json) if t_inst.rc == 0 else [] }}"
+        by_name: "{{ dict(inst | map(attribute='name') | zip(inst)) }}"
+        ts: "{{ by_name[hostvars['ts_vm'].vm_name] | default({}) }}"
+      ansible.builtin.set_fact:
+        t_host: >-
+          {{ {
+            'H1 Incus pool btrfs, API only on ' ~ zima_ip ~ ':' ~ incus_api_port ~ ' (listen: ' ~ (t_listen.stdout_lines | join(',')) ~ ')':
+              t_pool.rc == 0 and (t_pool.stdout | from_yaml).driver == 'btrfs'
+              and t_api.stdout | trim == zima_ip ~ ':' ~ incus_api_port
+              and t_listen.stdout_lines | length > 0
+              and t_listen.stdout_lines | reject('equalto', zima_ip ~ ':' ~ incus_api_port) | list | length == 0,
+            'H2 ts running, sizing as host_vars, autostart':
+              ts.status | default('') == 'Running'
+              and ts.config['limits.cpu'] | default('') == hostvars['ts_vm'].vm_cpus | string
+              and ts.config['limits.memory'] | default('') == hostvars['ts_vm'].vm_memory
+              and ts.config['boot.autostart'] | default('') == 'true',
+            'H3 UFW active, deny incoming':
+              t_ufw.stdout is search('Status: active') and t_ufw.stdout is search('deny \\(incoming\\)'),
+          } }}
+
+- name: Test — ts
+  hosts: ts_vm
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Tailscale status
+      ansible.builtin.command: tailscale status --json
+      register: t_ts
+      changed_when: false
+      failed_when: false
+
+    - name: DNS on rpi5 through the LAN
+      ansible.builtin.command: "dig +time=3 +tries=1 +short @{{ site_rpi5_ip }} debian.org"
+      register: t_dig
+      changed_when: false
+      failed_when: false
+
+    - name: Forwarding
+      ansible.builtin.command: sysctl -n net.ipv4.ip_forward
+      register: t_fwd
+      changed_when: false
+
+    - name: Evaluate
+      vars:
+        st: "{{ (t_ts.stdout | from_json) if t_ts.rc == 0 else {} }}"
+        primary: "{{ st.Self.PrimaryRoutes | default([]) }}"
+      ansible.builtin.set_fact:
+        t_ts_results: >-
+          {{ {
+            'T1 tailscale running, online, route ' ~ site_rpi5_ip ~ '/32 + exit node approved':
+              st.BackendState | default('') == 'Running'
+              and st.Self.Online | default(false)
+              and (site_rpi5_ip ~ '/32') in primary
+              and st.Self.ExitNodeOption | default(false),
+            'T2 ' ~ site_rpi5_ip ~ ':53 answers from ts, ip_forward=1':
+              t_dig.rc == 0 and t_dig.stdout | trim | length > 0 and t_fwd.stdout | trim == '1',
+          } }}
+
+# ------------------------------------------------------------
+# T3 (opt-in): on rpi5
+# ------------------------------------------------------------
+- name: Test — Cyber Sentinel side (with_cs)
+  hosts: cs_rpi5
+  become: true
+  gather_facts: false
+  tasks:
+    - name: T3
+      when: with_cs | default(false) | bool
+      block:
+        - name: Return route
+          ansible.builtin.command: "ip route show {{ tailnet_cgnat }}"
+          register: t_route
+          changed_when: false
+
+        - name: Evaluate
+          ansible.builtin.set_fact:
+            t_cs_results: >-
+              {{ {
+                'T3 rpi5 route ' ~ tailnet_cgnat ~ ' via ' ~ hostvars['ts_vm'].ts_ip:
+                  t_route.stdout is search('via ' ~ hostvars['ts_vm'].ts_ip ~ '( |$)'),
+              } }}
+
+- name: Test — result
+  hosts: localhost
+  gather_facts: false
+  vars:
+    all_results: >-
+      {{ (hostvars['zima_host'].t_host | default({'H* host unreachable': false}))
+         | combine(hostvars['ts_vm'].t_ts_results | default({'T* ts unreachable': false}))
+         | combine(hostvars['cs_rpi5'].t_cs_results | default({})) }}
+  tasks:
+    - name: Report
+      ansible.builtin.debug:
+        msg: >-
+          {{ all_results | dictsort | map('last') | map('ternary', 'PASS', 'FAIL')
+             | zip(all_results | dictsort | map('first')) | map('join', '  ') | list
+             + ['RESULT: ' ~ (all_results | dict2items | selectattr('value') | list | length) ~ '/' ~ (all_results | length) ~ ' passed'] }}
+
+    - name: Fail if any check failed
+      ansible.builtin.assert:
+        that: all_results.values() | select('equalto', false) | list | length == 0
+        fail_msg: "Sentinel Airlock test FAILED"
+        success_msg: "Sentinel Airlock test PASSED"

@@ -1,0 +1,17 @@
+---
+# ============================================================
+# ts_vm — site settings: copy to local.yml (gitignored) and edit.
+# Read by Ansible and OpenTofu (plain YAML except ansible_*).
+# ============================================================
+
+# DHCP reservation in the router for this MAC -> ts_ip.
+# Fixed MAC: the reservation survives a rebuild of the VM.
+ts_hwaddr: "10:66:6a:00:00:01"
+ts_ip: 192.0.2.31
+
+vm_user: tsadmin
+vm_ssh_key_file: "~/.ssh/id_ed25519"     # .pub goes to cloud-init
+
+ansible_host: "{{ ts_ip }}"
+ansible_user: "{{ vm_user }}"
+ansible_ssh_private_key_file: "{{ vm_ssh_key_file }}"

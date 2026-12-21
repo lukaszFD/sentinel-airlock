@@ -1,0 +1,23 @@
+---
+# ============================================================
+# Sentinel Airlock — host vars: zima_host (ZimaBoard 2, Incus)
+# ============================================================
+# Committed: Incus layout, pinned VM image.
+# Site values (addresses, interfaces, disks, users): local.yml
+# (gitignored; template local.yml.example). OpenTofu
+# (terraform/incus) reads main.yml and local.yml too: plain YAML,
+# no Jinja in keys it reads.
+# ============================================================
+
+# --- Incus -------------------------------------------------------------
+incus_project: sentinel-airlock
+incus_pool_name: default             # btrfs on the free NVMe partition (incus_pool_device)
+incus_api_port: 8443
+# Name of the trusted client certificate (OpenTofu), restricted to incus_project.
+incus_client_cert_name: sentinel-airlock-tofu
+
+# --- Debian 13 cloud image (pinned) ---------------------------------------
+# genericcloud amd64; imported into the project as
+# debian-13-genericcloud-<debian_release> by 00_1_bootstrap_host.yml.
+debian_release: "20261217-2695"
+debian_image_sha512: 95353a3ba8480eb3560ccbb6cff82738d9d0fb066cc30fff9ce8d6978468f8cb82d5b935b8f150d3f481f33dba62be6b2236e7a79111e33569762269867a2e42

@@ -1,0 +1,9 @@
+---
+# ============================================================
+# cs_rpi5 — production Cyber Sentinel (gitignored copy: local.yml).
+# Its address is also the subnet route of ts and the address in the
+# Tailscale policy.
+# Only 07_cs_integration.yml connects to it (the owner runs it).
+# ============================================================
+ansible_host: 192.0.2.2
+ansible_user: csadmin

@@ -1,0 +1,33 @@
+---
+# ============================================================
+# Sentinel Airlock — Group Variables (non-secret)
+# ============================================================
+# Pairs with group_vars/all/vault.yml (ansible-vault encrypted,
+# template: vault.yml.example) for every `vault_*` value.
+# Site values (addresses, interfaces, users) are NOT here: they live
+# in host_vars/*/local.yml (gitignored).
+# ============================================================
+
+# ------------------------------------------------------------
+# [VARS.PROJECT] Identity
+# ------------------------------------------------------------
+project_name: "sentinel-airlock"
+airlock_repo_source_dir: "{{ playbook_dir | dirname }}"
+timezone: "Europe/Warsaw"
+
+# The Incus host, as other hosts' plays refer to it (delegate_to).
+incus_host: "zima_host"
+
+# ------------------------------------------------------------
+# [VARS.CS] Cyber Sentinel side (07)
+# ------------------------------------------------------------
+# Return route for tailnet clients (ts runs with --snat-subnet-routes=false).
+tailnet_cgnat: "100.64.0.0/10"
+
+# ------------------------------------------------------------
+# [VARS.SITE] Site values shared by every host
+# ------------------------------------------------------------
+# Defined once in host_vars/zima_host/local.yml (gitignored) and
+# read from there.
+site_control_nets: "{{ hostvars[incus_host].control_nets }}"
+site_rpi5_ip: "{{ hostvars['cs_rpi5'].ansible_host }}"

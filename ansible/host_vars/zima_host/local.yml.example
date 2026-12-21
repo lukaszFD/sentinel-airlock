@@ -1,0 +1,31 @@
+---
+# ============================================================
+# zima_host — site settings: copy to local.yml (gitignored) and edit.
+#   cp local.yml.example local.yml
+# Read by Ansible (host_vars) and by OpenTofu (terraform/incus).
+# Plain YAML: no Jinja in keys that OpenTofu reads (all except ansible_*).
+# Example addresses are from the documentation range 192.0.2.0/24.
+# ============================================================
+
+# --- Network ---------------------------------------------------------
+zima_ip: 192.0.2.30                      # static, outside the router's DHCP pool
+zima_lan_iface: enp1s0                   # LAN NIC of the host (parent of the ts macvlan)
+control_nets:                            # may reach SSH and the Incus API
+  - 192.0.2.50/32
+
+# --- Disk ------------------------------------------------------------
+# Free NVMe partition left at install time; becomes the btrfs pool.
+# 00_1 refuses to touch a partition that already holds a filesystem
+# unless it is this pool.
+incus_pool_device: /dev/nvme0n1p3
+
+# --- OpenTofu client (this machine, outside the repo) ------------------
+incus_remote_name: zima
+incus_client_dir: "~/.config/sentinel-airlock/incus"
+
+# --- Ansible connection ------------------------------------------------
+host_user: zimaadmin
+host_ssh_key_file: "~/.ssh/id_ed25519"
+ansible_host: "{{ zima_ip }}"
+ansible_user: "{{ host_user }}"
+ansible_ssh_private_key_file: "{{ host_ssh_key_file }}"
